@@ -36,13 +36,30 @@ async function api(
 // Only accounts a post can go to: tracked (read-only) accounts are left out.
 const postable = (c: Connection) => c.mode === 'oauth' && c.status === 'active';
 
+const statusOption = {
+	displayName: 'Status',
+	name: 'status',
+	type: 'options' as const,
+	options: [
+		{ name: 'Any', value: '' },
+		{ name: 'Canceled', value: 'canceled' },
+		{ name: 'Failed', value: 'failed' },
+		{ name: 'Handoff', value: 'handoff' },
+		{ name: 'Proposed', value: 'proposed' },
+		{ name: 'Published', value: 'published' },
+		{ name: 'Publishing', value: 'publishing' },
+		{ name: 'Scheduled', value: 'scheduled' },
+	],
+	default: '',
+};
+
 export class ShapelessAi implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'ShapelessAI',
 		name: 'shapelessAi',
 		icon: 'file:shapelessai.svg',
 		group: ['output'],
-		version: 1,
+		version: [1, 1.1],
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description: 'Schedule and publish social media posts with ShapelessAI',
 		defaults: { name: 'ShapelessAI' },
@@ -133,25 +150,23 @@ export class ShapelessAi implements INodeType {
 				displayOptions: { show: { resource: ['post'], operation: ['delete'] } },
 			},
 			{
-				displayName: 'Status',
-				name: 'status',
-				type: 'options',
-				options: [
-					{ name: 'Any', value: '' },
-					{ name: 'Canceled', value: 'canceled' },
-					{ name: 'Failed', value: 'failed' },
-					{ name: 'Proposed', value: 'proposed' },
-					{ name: 'Published', value: 'published' },
-					{ name: 'Scheduled', value: 'scheduled' },
-				],
-				default: '',
-				displayOptions: { show: { resource: ['post'], operation: ['getAll'] } },
+				...statusOption,
+				displayOptions: { show: { resource: ['post'], operation: ['getAll'], '@version': [1] } },
+			},
+			{
+				displayName: 'Filters',
+				name: 'filters',
+				type: 'collection',
+				placeholder: 'Add Filter',
+				default: {},
+				options: [statusOption],
+				displayOptions: { show: { resource: ['post'], operation: ['getAll'], '@version': [1.1] } },
 			},
 			{
 				displayName: 'Limit',
 				name: 'limit',
 				type: 'number',
-				typeOptions: { minValue: 1, maxValue: 50 },
+				typeOptions: { minValue: 1, maxValue: 200 },
 				default: 50,
 				description: 'Max number of results to return',
 				displayOptions: { show: { resource: ['post'], operation: ['getAll'] } },
@@ -196,7 +211,9 @@ export class ShapelessAi implements INodeType {
 					const id = encodeURIComponent(this.getNodeParameter('postId', i) as string);
 					out.push({ json: await api(this, 'DELETE', `/api/posts/${id}`), pairedItem: i });
 				} else {
-					const status = this.getNodeParameter('status', i) as string;
+					const status = this.getNode().typeVersion === 1
+						? this.getNodeParameter('status', i, '') as string
+						: (this.getNodeParameter('filters', i, {}) as IDataObject).status;
 					const qs: IDataObject = { limit: this.getNodeParameter('limit', i) as number };
 					if (status) qs.status = status;
 					const { posts } = (await api(this, 'GET', '/api/posts', undefined, qs)) as { posts: IDataObject[] };
