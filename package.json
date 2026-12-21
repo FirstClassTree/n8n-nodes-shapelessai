@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-shapelessai",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ShapelessAI for n8n: schedule and publish social media posts to X, LinkedIn, Instagram, TikTok, YouTube, Threads, Bluesky, Facebook and more.",
   "keywords": [
     "n8n-community-node-package",
